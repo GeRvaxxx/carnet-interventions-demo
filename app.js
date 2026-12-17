@@ -1,45 +1,69 @@
 'use strict';
-const OLD='carnet-interventions-atlas-v1', KEY='carnet-interventions-atlas-v2';
+const OLD='carnet-interventions-atlas-v1', PREV='carnet-interventions-atlas-v2', KEY='carnet-interventions-atlas-v4';
+const TYPES=['PVD','Constat','Reprise','Visite','Expulsion'], EXTRAS=['Expulsion','Constat','Reprise'];
 const localDate=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const clean=(v,n)=>String(v??'').trim().slice(0,n);
 const validDay=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
-const TYPES=['PVD','Saisie','Constat','Reprise','Visite','Expulsion'];
-const operationInfo=r=>[r.type,r.lock].filter(Boolean).join(' / ');
-const make=(v,today=localDate())=>({id:v.id,ref:clean(v.ref,60),study:clean(v.study,80),type:clean(v.type??v.op,80),lock:clean(v.lock,140),date:validDay(v.date)?v.date:today});
-const fromOld=v=>make({...v,lock:v.detail?(v.locks>1?v.locks+' × ':'')+v.detail:''});
+const dateOrToday=v=>validDay(v)?v:localDate();
+const part=v=>({ref:clean(v.ref,60),type:clean(v.type??v.op,80),lock:clean(v.lock,140)});
+function standard(v){return {kind:'standard',id:v.id,study:clean(v.study,80),date:dateOrToday(v.date),...part(v)}}
+function tour(v){return {kind:'tour',id:v.id,study:clean(v.study,80),date:dateOrToday(v.date),count:Math.max(1,Math.min(9999,Math.floor(Number(v.count)||1))),extras:Array.isArray(v.extras)?v.extras.filter(x=>x&&EXTRAS.includes(x.type)).map(part):[]}}
+const plural={Reprise:['reprise','reprises'],Constat:['constat','constats'],Expulsion:['expulsion','expulsions']};
+function tourSummary(r){const totals=new Map();for(const x of r.extras)totals.set(x.type,(totals.get(x.type)??0)+1);return [r.count+' '+(r.count===1?'saisie':'saisies'),...[...totals].map(([type,n])=>n+' '+plural[type][n===1?0:1])].join(' + ')}
+const extraLine=r=>[r.ref||'Sans référence',r.type,r.lock].filter(Boolean).join(' · ');
+function sample(v){
+ return /^demo-[1-5]$/.test(v.id)&&v.study==='Étude Démo'&&(/^Client [ABC]$/.test(v.client??'')||/^TEST-104[1-5]$/.test(v.ref??''))||
+ (v.study==='Étude test'&&v.client==='Client test'&&v.ref==='TEST-2040')||
+ (v.study==='Étude fictive'&&v.ref==='TEST-V2-01')||
+ (v.study==='Étude fictive A'&&v.ref==='TEST-V3-01')||
+ (v.study==='Étude fictive B'&&v.ref==='TEST-V3-02');
+}
+function restore(current, prior, oldest){
+ const get=v=>Array.isArray(v)?v.filter(x=>x&&typeof x.id==='string'):[];
+ const old=get(oldest), lookup=new Map(old.map(v=>[v.id,v]));
+ const source=current!==null?get(current):prior!==null?get(prior):old;
+ return source.filter(v=>!sample(v)&&!sample(lookup.get(v.id)??{})).map(v=>{
+  const legacy=lookup.get(v.id), type=v.type??v.op??legacy?.op;
+  if(v.kind==='tour'||type==='Saisie')return tour({...v,count:v.count??legacy?.count});
+  const lock=v.lock??(legacy?.detail?(legacy.locks>1?legacy.locks+' × ':'')+legacy.detail:'');
+  return standard({...v,type,lock});
+ });
+}
 function grouped(rows,date){
  const m=new Map();for(const r of rows){if(r.date!==date)continue;const key=r.study.toLocaleLowerCase('fr');if(!m.has(key))m.set(key,{study:r.study||'Étude non renseignée',rows:[]});m.get(key).rows.push(r)}
  return Array.from(m.values()).sort((a,b)=>a.study.localeCompare(b.study,'fr'));
 }
-if(typeof module!=='undefined')module.exports={make,fromOld,grouped,validDay,operationInfo};
+if(typeof module!=='undefined')module.exports={standard,tour,restore,sample,tourSummary,extraLine,grouped};
 if(typeof document!=='undefined'){
  const $=id=>document.getElementById(id);
  const node=(tag,text,klass)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(klass)e.className=klass;return e};
  const msg=t=>{$('status').textContent=t};
- let rows=[], edit=null;
- try{
-  const present=localStorage.getItem(KEY), old=JSON.parse(localStorage.getItem(OLD)||'[]');
-  const data=present===null?old:JSON.parse(present);
-  const oldTypes=new Map(Array.isArray(old)?old.filter(v=>v&&typeof v.id==='string').map(v=>[v.id,v.op]):[]);
-  if(Array.isArray(data))rows=data.filter(v=>v&&typeof v.id==='string').map(v=>present===null?fromOld(v):make({...v,type:v.type??oldTypes.get(v.id)}));
- }catch{}
- function view(recap){$('saisie').hidden=recap;$('recap').hidden=!recap;$('saisieTab').setAttribute('aria-pressed',String(!recap));$('recapTab').setAttribute('aria-pressed',String(recap));if(recap)render()}
+ const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+ let rows=restore(read(KEY),read(PREV),read(OLD)), edit=null, extraId=0;
+ try{localStorage.setItem(KEY,JSON.stringify(rows))}catch{}
+ function view(name){for(const [id,tab] of [['saisie','saisieTab'],['tour','tourTab'],['recap','recapTab']]){$(id).hidden=id!==name;$(tab).setAttribute('aria-pressed',String(id===name))}if(name==='recap')render()}
+ function button(label,fn,klass='edit'){const b=node('button',label,klass);b.type='button';b.onclick=fn;return b}
  function render(){
   const day=$('day').value, groups=grouped(rows,day), list=$('preview');list.replaceChildren();
   if(!groups.length){list.append(node('p',day?'Aucune opération enregistrée à cette date.':'Choisis une date pour afficher les opérations.','card empty'));return}
-  const total=groups.reduce((sum,g)=>sum+g.rows.length,0);
-  list.append(node('p',total+(total===1?' opération':' opérations'),'summary'));
   for(const g of groups){
    const section=node('section',null,'card study'), head=node('header',null,'study-head'), ul=node('ul',null,'rows');
-   head.append(node('h3',g.study),node('span',String(g.rows.length)+(g.rows.length===1?' opération':' opérations')));section.append(head,ul);
-   for(const r of g.rows){
-    const row=node('li',null,'row'), info=node('div'), label=node('strong',r.ref||'Sans référence','reference'), b=node('button','Modifier','edit');
+   const regular=g.rows.filter(r=>r.kind==='standard'), tours=g.rows.filter(r=>r.kind==='tour');
+   head.append(node('h3',g.study));if(regular.length)head.append(node('span',regular.length+(regular.length===1?' opération':' opérations')));section.append(head);
+   for(const r of regular){
+    const row=node('li',null,'row'), info=node('div');
     if(r.ref)info.append(node('span','Référence','ref-label'));
-    info.append(label);
-    const details=operationInfo(r);
-    if(details)info.append(node('p',details,'op-info'));
-    b.type='button';b.setAttribute('aria-label','Modifier '+(r.ref?'la référence '+r.ref:'l’opération sans référence'));b.onclick=()=>load(r);
+    info.append(node('strong',r.ref||'Sans référence','reference'));
+    const details=[r.type,r.lock].filter(Boolean).join(' / ');if(details)info.append(node('p',details,'op-info'));
+    const b=button('Modifier',()=>load(r));b.setAttribute('aria-label','Modifier '+(r.ref?'la référence '+r.ref:'l’opération sans référence'));
     row.append(info,b);ul.append(row);
+   }
+   if(regular.length)section.append(ul);
+   for(const r of tours){
+    const block=node('div',null,'tour-block'), ul2=node('ul',null,'tour-items');
+    block.append(node('h4','Tournée de saisies','tour-title'),node('p',tourSummary(r),'tour-summary'));
+    for(const x of r.extras)ul2.append(node('li',extraLine(x)));if(r.extras.length)block.append(ul2);
+    const b=button('Modifier',()=>load(r));b.setAttribute('aria-label','Modifier la tournée de '+g.study);block.append(b);section.append(block);
    }
    list.append(section);
   }
@@ -47,16 +71,37 @@ if(typeof document!=='undefined'){
  function updateStudies(){$('studies').replaceChildren(...Array.from(new Set(rows.map(r=>r.study).filter(Boolean))).map(s=>{const el=node('option');el.value=s;return el}))}
  function syncType(){const other=$('opType').value==='other';$('otherField').hidden=!other;$('otherType').disabled=!other;$('otherType').required=other}
  $('opType').onchange=()=>{syncType();if($('opType').value==='other')$('otherType').focus()};
- function reset(date=localDate()){edit=null;$('form').reset();$('date').value=date;$('titreSaisie').textContent='Ajouter une opération';$('save').textContent='Ajouter au récapitulatif';$('cancel').hidden=true;syncType();updateStudies()}
- function load(r){edit=r.id;for(const k of ['ref','study','lock','date'])$(k).value=r[k];$('opType').value=TYPES.includes(r.type)?r.type:r.type?'other':'';$('otherType').value=$('opType').value==='other'?r.type:'';syncType();$('titreSaisie').textContent='Modifier une opération';$('save').textContent='Enregistrer la modification';$('cancel').hidden=false;msg('');view(false);$('ref').focus()}
- $('form').onsubmit=e=>{
-  e.preventDefault();
-  const entry=make({id:edit||crypto.randomUUID(),ref:$('ref').value,study:$('study').value,type:$('opType').value==='other'?$('otherType').value:$('opType').value,lock:$('lock').value,date:$('date').value});
-  const next=edit?rows.map(r=>r.id===edit?entry:r):[...rows,entry];
-  try{localStorage.setItem(KEY,JSON.stringify(next));rows=next}catch{msg('Impossible d’enregistrer sur cet appareil. Rien n’a été ajouté.');return}
-  $('day').value=entry.date;reset();view(true);msg('Opération enregistrée.');
+ function resetNormal(){edit=null;$('form').reset();$('date').value=localDate();$('titreSaisie').textContent='Ajouter une opération';$('save').textContent='Ajouter au récapitulatif';$('cancel').hidden=true;syncType();updateStudies()}
+ function resetTour(){edit=null;$('tourForm').reset();$('tourDate').value=localDate();$('extraFields').replaceChildren();$('titreTour').textContent='Tournée de saisies';$('saveTour').textContent='Ajouter la tournée au récapitulatif';$('cancelTour').hidden=true}
+ function labelField(fs,label,id,input){
+  const l=node('label',label);l.htmlFor=id;input.id=id;fs.append(l,input);return input;
+ }
+ function addExtra(value={},focus=true){
+  const key='extra-'+(++extraId), fs=node('fieldset',null,'extra');
+  fs.append(node('legend','Opération en plus'));
+  const r=labelField(fs,'Référence',key+'-ref',node('input'));r.dataset.field='ref';r.maxLength=60;r.value=value.ref||'';r.placeholder='Ex. TEST-1042';
+  const t=labelField(fs,'Type d’opération',key+'-type',node('select'));t.dataset.field='type';t.required=true;
+  const empty=node('option','Choisir un type');empty.value='';t.append(empty);for(const type of EXTRAS)t.append(node('option',type));t.value=value.type||'';
+  const l=labelField(fs,'Serrure',key+'-lock',node('input'));l.dataset.field='lock';l.maxLength=140;l.value=value.lock||'';l.placeholder='Facultatif';
+  fs.append(button('Retirer cette opération',()=>{fs.remove();$('addExtra').focus()}));
+  $('extraFields').append(fs);if(focus)r.focus();
+ }
+ function load(r){msg('');
+  if(r.kind==='tour'){resetTour();edit=r.id;$('tourStudy').value=r.study;$('tourDate').value=r.date;$('tourCount').value=r.count;for(const x of r.extras)addExtra(x,false);$('titreTour').textContent='Modifier une tournée';$('saveTour').textContent='Enregistrer la modification';$('cancelTour').hidden=false;view('tour');$('tourStudy').focus();return}
+  resetNormal();edit=r.id;for(const k of ['ref','study','lock','date'])$(k).value=r[k];$('opType').value=TYPES.includes(r.type)?r.type:r.type?'other':'';$('otherType').value=$('opType').value==='other'?r.type:'';syncType();$('titreSaisie').textContent='Modifier une opération';$('save').textContent='Enregistrer la modification';$('cancel').hidden=false;view('saisie');$('ref').focus();
+ }
+ function persist(entry){const next=edit?rows.map(r=>r.id===edit?entry:r):[...rows,entry];try{localStorage.setItem(KEY,JSON.stringify(next));rows=next}catch{msg('Impossible d’enregistrer sur cet appareil. Rien n’a été ajouté.');return}
+  $('day').value=entry.date;resetNormal();resetTour();view('recap');msg(entry.kind==='tour'?'Tournée enregistrée.':'Opération enregistrée.');
+ }
+ $('form').onsubmit=e=>{e.preventDefault();persist(standard({id:edit||crypto.randomUUID(),ref:$('ref').value,study:$('study').value,type:$('opType').value==='other'?$('otherType').value:$('opType').value,lock:$('lock').value,date:$('date').value}))};
+ $('tourForm').onsubmit=e=>{e.preventDefault();const study=$('tourStudy').value.trim();if(!study){msg('Renseigne l’étude de la tournée.');$('tourStudy').focus();return}
+  const extras=Array.from($('extraFields').querySelectorAll('fieldset'),fs=>Object.fromEntries(Array.from(fs.querySelectorAll('[data-field]'),x=>[x.dataset.field,x.value])));
+  persist(tour({id:edit||crypto.randomUUID(),study,count:$('tourCount').value,date:$('tourDate').value,extras}));
  };
- $('cancel').onclick=()=>{reset();view(true);msg('')};
- $('saisieTab').onclick=()=>{view(false);msg('')};$('recapTab').onclick=()=>{view(true);msg('')};$('day').onchange=()=>{render();msg('')};
- $('day').value=localDate();reset();render();
+ $('addExtra').onclick=()=>addExtra();
+ $('cancel').onclick=$('cancelTour').onclick=()=>{resetNormal();resetTour();view('recap');msg('')};
+ $('saisieTab').onclick=()=>{if(edit&&$('saisie').hidden){resetNormal();resetTour()}view('saisie');msg('')};
+ $('tourTab').onclick=()=>{if(edit&&$('tour').hidden){resetNormal();resetTour()}view('tour');msg('')};
+ $('recapTab').onclick=()=>{view('recap');msg('')};$('day').onchange=()=>{render();msg('')};
+ $('day').value=localDate();resetNormal();resetTour();render();
 }
