@@ -101,8 +101,8 @@ if(typeof document!=='undefined'){
   }
   const touring=groups.filter(g=>g.rows.some(r=>r.kind==='tour'));
   if(touring.length){
-   const recap=node('section',null,'romuald');recap.setAttribute('aria-label','Récapitulatif Romuald');
-   recap.append(node('h2','Récapitulatif Romuald','romuald-title'));
+   const recap=node('section',null,'romuald');recap.setAttribute('aria-label','Tournées de saisies');
+   recap.append(node('h2','Tournées de saisies','romuald-title'));
    for(const g of touring){
     const section=node('section',null,'card study'),head=node('header',null,'study-head');
     head.append(node('h3',g.study));section.append(head);
@@ -130,7 +130,7 @@ if(typeof document!=='undefined'){
  function addExtra(value={},focus=true){
   const key='extra-'+(++extraId), fs=node('fieldset',null,'extra');
   fs.append(node('legend','Opération en plus'));
-  const r=labelField(fs,'Référence',key+'-ref',node('input'));r.dataset.field='ref';r.maxLength=60;r.value=value.ref||'';r.placeholder='Ex. TEST-1042';
+  const r=labelField(fs,'Référence',key+'-ref',node('input'));r.dataset.field='ref';r.maxLength=60;r.value=value.ref||'';
   const t=labelField(fs,'Type d’opération',key+'-type',node('select'));t.dataset.field='type';t.required=true;
   const empty=node('option','Choisir un type');empty.value='';t.append(empty);for(const type of EXTRAS)t.append(node('option',type));t.value=value.type||'';
   const l=labelField(fs,'Serrure',key+'-lock',node('input'));l.dataset.field='lock';l.maxLength=140;l.value=value.lock||'';l.placeholder='Facultatif';
