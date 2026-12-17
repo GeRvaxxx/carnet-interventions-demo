@@ -1,6 +1,6 @@
 'use strict';
 const OLD='carnet-interventions-atlas-v1', PREV='carnet-interventions-atlas-v2', KEY='carnet-interventions-atlas-v4';
-const TYPES=['PVD','Constat','Reprise','Visite','Expulsion'], EXTRAS=['Expulsion','Constat','Reprise'];
+const TYPES=['PVD','Saisie','Constat','Reprise','Visite','Expulsion'], EXTRAS=['Expulsion','Constat','Reprise'];
 const localDate=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const clean=(v,n)=>String(v??'').trim().slice(0,n);
 const validDay=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
@@ -24,7 +24,7 @@ function restore(current, prior, oldest){
  const source=current!==null?get(current):prior!==null?get(prior):old;
  return source.filter(v=>!sample(v)&&!sample(lookup.get(v.id)??{})).map(v=>{
   const legacy=lookup.get(v.id), type=v.type??v.op??legacy?.op;
-  if(v.kind==='tour'||type==='Saisie')return tour({...v,count:v.count??legacy?.count});
+  if(v.kind==='tour'||(!v.kind&&type==='Saisie'))return tour({...v,count:v.count??legacy?.count});
   const lock=v.lock??(legacy?.detail?(legacy.locks>1?legacy.locks+' × ':'')+legacy.detail:'');
   return standard({...v,type,lock});
  });
