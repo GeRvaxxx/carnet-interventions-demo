@@ -47,9 +47,9 @@ if(typeof document!=='undefined'){
   const day=$('day').value, groups=grouped(rows,day), list=$('preview');list.replaceChildren();
   if(!groups.length){list.append(node('p',day?'Aucune opération enregistrée à cette date.':'Choisis une date pour afficher les opérations.','card empty'));return}
   for(const g of groups){
+   const regular=g.rows.filter(r=>r.kind==='standard');if(!regular.length)continue;
    const section=node('section',null,'card study'), head=node('header',null,'study-head'), ul=node('ul',null,'rows');
-   const regular=g.rows.filter(r=>r.kind==='standard'), tours=g.rows.filter(r=>r.kind==='tour');
-   head.append(node('h3',g.study));if(regular.length)head.append(node('span',regular.length+(regular.length===1?' opération':' opérations')));section.append(head);
+   head.append(node('h3',g.study),node('span',regular.length+(regular.length===1?' opération':' opérations')));section.append(head,ul);
    for(const r of regular){
     const row=node('li',null,'row'), info=node('div');
     if(r.ref)info.append(node('span','Référence','ref-label'));
@@ -58,14 +58,24 @@ if(typeof document!=='undefined'){
     const b=button('Modifier',()=>load(r));b.setAttribute('aria-label','Modifier '+(r.ref?'la référence '+r.ref:'l’opération sans référence'));
     row.append(info,b);ul.append(row);
    }
-   if(regular.length)section.append(ul);
-   for(const r of tours){
-    const block=node('div',null,'tour-block'), ul2=node('ul',null,'tour-items');
-    block.append(node('h4','Tournée de saisies','tour-title'),node('p',tourSummary(r),'tour-summary'));
-    for(const x of r.extras)ul2.append(node('li',extraLine(x)));if(r.extras.length)block.append(ul2);
-    const b=button('Modifier',()=>load(r));b.setAttribute('aria-label','Modifier la tournée de '+g.study);block.append(b);section.append(block);
-   }
    list.append(section);
+  }
+  const touring=groups.filter(g=>g.rows.some(r=>r.kind==='tour'));
+  if(touring.length){
+   const recap=node('section',null,'romuald');recap.setAttribute('aria-label','Récapitulatif Romuald');
+   recap.append(node('h2','Récapitulatif Romuald','romuald-title'));
+   for(const g of touring){
+    const section=node('section',null,'card study'),head=node('header',null,'study-head');
+    head.append(node('h3',g.study));section.append(head);
+    for(const r of g.rows.filter(x=>x.kind==='tour')){
+     const block=node('div',null,'tour-block'), ul2=node('ul',null,'tour-items');
+     block.append(node('h4','Tournée de saisies','tour-title'),node('p',tourSummary(r),'tour-summary'));
+     for(const x of r.extras)ul2.append(node('li',extraLine(x)));if(r.extras.length)block.append(ul2);
+     const b=button('Modifier',()=>load(r));b.setAttribute('aria-label','Modifier la tournée de '+g.study);block.append(b);section.append(block);
+    }
+    recap.append(section);
+   }
+   list.append(recap);
   }
  }
  function updateStudies(){$('studies').replaceChildren(...Array.from(new Set(rows.map(r=>r.study).filter(Boolean))).map(s=>{const el=node('option');el.value=s;return el}))}
