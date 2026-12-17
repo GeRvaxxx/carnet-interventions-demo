@@ -29,21 +29,58 @@ function restore(current, prior, oldest){
   return standard({...v,type,lock});
  });
 }
+function isTestRef(ref){
+ const s=String(ref??'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ return /^(?:tests?|demo|fictif|fictive|exemple)(?=$|[\s:._#-]|\d)/i.test(s);
+}
+function withoutTests(input){
+ let count=0;const rows=[];
+ for(const r of input){
+  if(r.kind==='tour'){const extras=r.extras.filter(x=>!isTestRef(x.ref));count+=r.extras.length-extras.length;rows.push(extras.length===r.extras.length?r:{...r,extras});}
+  else if(isTestRef(r.ref))count++;
+  else rows.push(r);
+ }
+ return {rows,count};
+}
 function grouped(rows,date){
  const m=new Map();for(const r of rows){if(r.date!==date)continue;const key=r.study.toLocaleLowerCase('fr');if(!m.has(key))m.set(key,{study:r.study||'Étude non renseignée',rows:[]});m.get(key).rows.push(r)}
  return Array.from(m.values()).sort((a,b)=>a.study.localeCompare(b.study,'fr'));
 }
-if(typeof module!=='undefined')module.exports={standard,tour,restore,sample,tourSummary,extraLine,grouped};
+if(typeof module!=='undefined')module.exports={standard,tour,restore,sample,tourSummary,extraLine,grouped,isTestRef,withoutTests};
 if(typeof document!=='undefined'){
  const $=id=>document.getElementById(id);
  const node=(tag,text,klass)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(klass)e.className=klass;return e};
  const msg=t=>{$('status').textContent=t};
  const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
- let rows=restore(read(KEY),read(PREV),read(OLD)), edit=null, extraId=0;
+ let rows=restore(read(KEY),read(PREV),read(OLD)), edit=null, extraId=0, undo=null;
  try{localStorage.setItem(KEY,JSON.stringify(rows))}catch{}
  function view(name){for(const [id,tab] of [['saisie','saisieTab'],['tour','tourTab'],['recap','recapTab']]){$(id).hidden=id!==name;$(tab).setAttribute('aria-pressed',String(id===name))}if(name==='recap')render()}
  function button(label,fn,klass='edit'){const b=node('button',label,klass);b.type='button';b.onclick=fn;return b}
+ function deleteRows(next,message){
+  const before=rows;
+  try{localStorage.setItem(KEY,JSON.stringify(next));rows=next}catch{msg('Suppression impossible sur cet appareil. Rien n’a été supprimé.');return}
+  undo=before;render();updateStudies();msg(message);
+ }
+ function deleteOne(r){
+  const label=r.kind==='tour'?'cette tournée et ses opérations associées':r.ref?'l’opération '+r.ref:'cette opération sans référence';
+  if(confirm('Supprimer '+label+' ?'))deleteRows(rows.filter(x=>x.id!==r.id),'Supprimé.');
+ }
+ $('clearTests').onclick=()=>{
+  const result=withoutTests(rows);if(!result.count)return;
+  if(confirm('Retirer '+result.count+(result.count===1?' opération marquée comme test':' opérations marquées comme tests')+
+    ', toutes dates confondues ? Les tournées et les autres références sont conservées.')){
+   deleteRows(result.rows,result.count+(result.count===1?' opération de test supprimée.':' opérations de test supprimées.'));
+  }
+ };
+ $('undoDelete').onclick=()=>{
+  if(!undo)return;
+  try{localStorage.setItem(KEY,JSON.stringify(undo));rows=undo;undo=null}catch{msg('Impossible d’annuler la suppression.');return}
+  render();updateStudies();msg('Suppression annulée.');
+ };
  function render(){
+  const n=withoutTests(rows).count;$('cleanup').hidden=!n;
+  $('cleanupHint').textContent=n+(n===1?' référence repérée':' références repérées')+' sur cet appareil, toutes dates confondues.';
+  $('undoDelete').hidden=!undo;
   const day=$('day').value, groups=grouped(rows,day), list=$('preview');list.replaceChildren();
   if(!groups.length){list.append(node('p',day?'Aucune opération enregistrée à cette date.':'Choisis une date pour afficher les opérations.','card empty'));return}
   for(const g of groups){
@@ -56,7 +93,9 @@ if(typeof document!=='undefined'){
     info.append(node('strong',r.ref||'Sans référence','reference'));
     const details=[r.type,r.lock].filter(Boolean).join(' / ');if(details)info.append(node('p',details,'op-info'));
     const b=button('Modifier',()=>load(r));b.setAttribute('aria-label','Modifier '+(r.ref?'la référence '+r.ref:'l’opération sans référence'));
-    row.append(info,b);ul.append(row);
+    const actions=node('div',null,'row-actions'), del=button('Supprimer',()=>deleteOne(r),'danger');
+    del.setAttribute('aria-label','Supprimer '+(r.ref?'la référence '+r.ref:'l’opération sans référence'));
+    actions.append(b,del);row.append(info,actions);ul.append(row);
    }
    list.append(section);
   }
@@ -71,7 +110,9 @@ if(typeof document!=='undefined'){
      const block=node('div',null,'tour-block'), ul2=node('ul',null,'tour-items');
      block.append(node('h4','Tournée de saisies','tour-title'),node('p',tourSummary(r),'tour-summary'));
      for(const x of r.extras)ul2.append(node('li',extraLine(x)));if(r.extras.length)block.append(ul2);
-     const b=button('Modifier',()=>load(r));b.setAttribute('aria-label','Modifier la tournée de '+g.study);block.append(b);section.append(block);
+     const b=button('Modifier',()=>load(r));b.setAttribute('aria-label','Modifier la tournée de '+g.study);
+     const actions=node('div',null,'tour-actions'), del=button('Supprimer',()=>deleteOne(r),'danger');
+     del.setAttribute('aria-label','Supprimer la tournée de '+g.study);actions.append(b,del);block.append(actions);section.append(block);
     }
     recap.append(section);
    }
@@ -101,7 +142,7 @@ if(typeof document!=='undefined'){
   resetNormal();edit=r.id;for(const k of ['ref','study','lock','date'])$(k).value=r[k];$('opType').value=TYPES.includes(r.type)?r.type:r.type?'other':'';$('otherType').value=$('opType').value==='other'?r.type:'';syncType();$('titreSaisie').textContent='Modifier une opération';$('save').textContent='Enregistrer la modification';$('cancel').hidden=false;view('saisie');$('ref').focus();
  }
  function persist(entry){const next=edit?rows.map(r=>r.id===edit?entry:r):[...rows,entry];try{localStorage.setItem(KEY,JSON.stringify(next));rows=next}catch{msg('Impossible d’enregistrer sur cet appareil. Rien n’a été ajouté.');return}
-  $('day').value=entry.date;resetNormal();resetTour();view('recap');msg(entry.kind==='tour'?'Tournée enregistrée.':'Opération enregistrée.');
+  undo=null;$('day').value=entry.date;resetNormal();resetTour();view('recap');msg(entry.kind==='tour'?'Tournée enregistrée.':'Opération enregistrée.');
  }
  $('form').onsubmit=e=>{e.preventDefault();persist(standard({id:edit||crypto.randomUUID(),ref:$('ref').value,study:$('study').value,type:$('opType').value==='other'?$('otherType').value:$('opType').value,lock:$('lock').value,date:$('date').value}))};
  $('tourForm').onsubmit=e=>{e.preventDefault();const study=$('tourStudy').value.trim();if(!study){msg('Renseigne l’étude de la tournée.');$('tourStudy').focus();return}
