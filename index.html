@@ -1,12 +1,20 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'"><meta name="theme-color" content="#131317"><title>Carnet interventions</title><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head><body><main>
-<header><p class="kicker">FACTURATION · MODE ESSAI</p><h1>Carnet interventions</h1><p class="sub">Saisis sur place. Retrouve ta journée déjà triée.</p></header>
-<nav aria-label="Vues"><button id="saisieTab" type="button" aria-pressed="true">Intervention</button><button id="recapTab" type="button" aria-pressed="false">Récap <span id="badge">0</span></button></nav>
-<section id="saisie"><form id="form"><label for="ref">Référence du dossier</label><input id="ref" maxlength="60" placeholder="Ex. TEST-1042" autocomplete="off" enterkeyhint="next"><p id="refHint" class="hint">Pas de référence à saisir pour une tournée de saisies.</p>
-<label for="op">Opération</label><select id="op" required><option value="">Choisir une opération</option><option>PVD</option><option>Saisie</option><option>Constat</option><option>Reprise</option><option>Visite</option><option>Expulsion</option></select>
-<div id="tour" hidden><label for="qtySaisie">Nombre de saisies</label><input id="qtySaisie" type="number" inputmode="numeric" min="1" max="999" value="1"></div>
-<fieldset id="locks" hidden><legend>Y a-t-il une serrure à facturer ?</legend><div class="choices"><button type="button" id="noLock" aria-pressed="false">Pas de changement</button><button type="button" id="yesLock" aria-pressed="false">Ajouter une serrure</button></div><div id="lockDetail" hidden><label for="qtyLock">Quantité</label><input id="qtyLock" type="number" inputmode="numeric" min="1" max="99" value="1"><label for="lock">Détail du matériel</label><input id="lock" maxlength="140" placeholder="Ex. cylindre 30/30"></div></fieldset>
-<div class="grid"><div><label for="study">Étude</label><input id="study" required maxlength="80" list="studies" placeholder="Ex. Étude Démo"><datalist id="studies"></datalist></div><div><label for="client">Client / contact</label><input id="client" required maxlength="80" list="clients" placeholder="Ex. Client A"><datalist id="clients"></datalist></div></div>
-<label for="date">Date</label><input id="date" type="date" required><button class="primary" id="submit" type="submit">Enregistrer l’intervention</button><button id="cancel" type="button" hidden>Annuler la modification</button>
-</form><button type="button" class="quiet" id="demo">Charger un exemple fictif</button></section>
-<section id="recap" hidden><div class="topline"><div><label for="day">Date du récap</label><input id="day" type="date"></div><label class="toggle"><input id="all" type="checkbox"> Toutes les dates</label></div><div id="preview"></div><div class="actions"><button id="copy" class="primary" type="button">Copier le récap mis en forme</button><button id="notes" type="button">Publier via Raccourcis</button></div><p class="hint">Le bouton Notes ouvre le raccourci iPhone « Publier interventions » s’il est installé. Dans Raccourcis : Entrée du raccourci → Créer du texte enrichi à partir de HTML → Ajouter à la note. Teste sur une note d’essai avant la note partagée.</p><details><summary>Corriger une saisie</summary><ul id="records"></ul></details></section>
-<p id="status" role="status" aria-live="polite"></p><footer>Prototype · Saisies conservées dans ce navigateur. Utilise uniquement des références fictives pendant le test.</footer></main></body></html>
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f5f7f9"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'"><title>Carnet interventions</title><link rel="stylesheet" href="style.css?v=2"><script defer src="app.js?v=2"></script></head>
+<body><main>
+<header><p class="eyebrow">FACTURATION · DÉMO</p><h1>Carnet interventions</h1></header>
+<nav aria-label="Onglets"><button id="saisieTab" type="button" aria-pressed="true" aria-controls="saisie">Saisie</button><button id="recapTab" type="button" aria-pressed="false" aria-controls="recap">Récapitulatif</button></nav>
+<section id="saisie" aria-labelledby="titreSaisie"><form id="form" class="card">
+<h2 id="titreSaisie">Ajouter une opération</h2>
+<p class="muted">Les champs sont facultatifs. Si tu laisses la date vide, l’opération est ajoutée à aujourd’hui.</p>
+<label for="ref">Référence</label><input id="ref" maxlength="60" placeholder="Ex. TEST-1042" autocomplete="off" enterkeyhint="next">
+<label for="study">Étude</label><input id="study" maxlength="80" placeholder="Ex. Étude Démo" list="studies"><datalist id="studies"></datalist>
+<label for="lock">Serrure</label><input id="lock" maxlength="140" placeholder="À renseigner seulement si nécessaire">
+<label for="date">Date</label><input id="date" type="date">
+<button class="primary" id="save" type="submit">Ajouter au récapitulatif</button><button class="quiet" id="cancel" type="button" hidden>Annuler la modification</button>
+</form></section>
+<section id="recap" aria-labelledby="titreRecap" hidden>
+<div class="card date-card"><h2 id="titreRecap">Récapitulatif</h2><label for="day">Choisir la date</label><input id="day" type="date"></div>
+<div id="preview"></div></section>
+<p id="status" role="status" aria-live="polite"></p>
+<footer>Démo publique · Données conservées dans ce navigateur uniquement. N’utilise pas de références réelles.</footer>
+</main></body></html>
