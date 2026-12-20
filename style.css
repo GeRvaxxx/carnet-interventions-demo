@@ -27,3 +27,5 @@ button.edit-action:focus-visible{outline:2px solid currentColor;outline-offset:3
 .extra-summary{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.55;}
 .extra-highlight{padding:2px 5px;background:#fff0d6;color:#4b3322;border-radius:4px;box-decoration-break:clone;-webkit-box-decoration-break:clone;}
 .extra-highlight strong{font-weight:750;}
+
+.operation-title{display:block;font-weight:760;}

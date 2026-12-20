@@ -191,9 +191,11 @@ if(typeof document!=='undefined'){
    tint(section,g);head.append(node('h3',g.study),node('span',regular.length+(regular.length===1?' opération':' opérations')));section.append(head,ul);
    for(const r of regular){
     const row=node('li',null,'row'), info=node('div');
-    if(r.ref)info.append(node('span','Référence','ref-label'));
-    info.append(node('strong',r.ref||'Sans référence','reference'));
-    const details=[r.type,debtorText(r.debtor),r.lock].filter(Boolean).join(' / ');if(details)info.append(node('p',details,'op-info'));if(arch&&stamp(r))info.append(stamp(r));
+    info.append(node('strong',(r.type||'Opération')+' :','reference operation-title'));
+    const details=[r.ref?'Réf. '+r.ref:'Sans référence',r.lock].filter(Boolean).join(' / ');
+    info.append(node('p',details,'op-info'));
+    if(debtorText(r.debtor))info.append(node('small',debtorText(r.debtor),'bill-date'));
+    if(arch&&stamp(r))info.append(stamp(r));
     const b=button('Modifier',()=>load(r),'edit edit-action');b.setAttribute('aria-label','Modifier '+(r.ref?'la référence '+r.ref:'l’opération sans référence'));
     const actions=node('div',null,'row-actions'), del=button('Supprimer',()=>deleteOne(r),'danger');
     del.setAttribute('aria-label','Supprimer '+(r.ref?'la référence '+r.ref:'l’opération sans référence'));
