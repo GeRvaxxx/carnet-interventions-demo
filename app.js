@@ -44,9 +44,24 @@ function isTestRef(ref){
  const s=String(ref??'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
  return /^(?:tests?|demo|fictif|fictive|exemple)(?=$|[\s:._#-]|\d)/i.test(s);
 }
+const TRIAL_IDS=new Set(['romu-essai-20261220-1','romu-essai-20261220-2','romu-essai-20261220-3']);
+function addTrial(input,day,at){
+ const [a,b,c]=[...TRIAL_IDS];
+ const demo=[
+  standard({id:a,study:'Étude Fictive Aurore',date:day,ref:'TEST-ROMU-01',type:'Reprise',lock:'HQ2'}),
+  standard({id:b,study:'Étude Fictive Azur',date:day,ref:'TEST-ROMU-02',type:'Constat',billedAt:at}),
+  tour({id:c,study:'Étude Fictive Azur',date:day,count:12,extras:[
+    {ref:'TEST-ROMU-03',type:'Expulsion',lock:'HQ2'},
+    {ref:'TEST-ROMU-04',type:'Visite',billedAt:at}
+  ]})
+ ];
+ const existing=new Set(input.map(r=>r.id));
+ return [...input,...demo.filter(r=>!existing.has(r.id))];
+}
 function withoutTests(input){
  let count=0;const rows=[];
  for(const r of input){
+  if(TRIAL_IDS.has(r.id)){count+=1+(r.kind==='tour'?r.extras.length:0);continue;}
   if(r.kind==='tour'){const extras=r.extras.filter(x=>!isTestRef(x.ref));count+=r.extras.length-extras.length;rows.push(extras.length===r.extras.length?r:{...r,extras});}
   else if(isTestRef(r.ref))count++;
   else rows.push(r);
@@ -101,16 +116,19 @@ function dailyReport(rows,date){
  }
  return blocks.join('\n\n');
 }
-if(typeof module!=='undefined')module.exports={standard,tour,restore,sample,tourSummary,extraLine,grouped,isTestRef,withoutTests,dailyReport,billingRows,readStudySetup};
+if(typeof module!=='undefined')module.exports={standard,tour,restore,sample,tourSummary,extraLine,grouped,isTestRef,withoutTests,dailyReport,billingRows,readStudySetup,addTrial};
 if(typeof document!=='undefined'){
  const $=id=>document.getElementById(id);
  const node=(tag,text,klass)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(klass)e.className=klass;return e};
  const msg=t=>{$('status').textContent=t};
  const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
- const romuald=typeof location!=='undefined'&&new URLSearchParams(location.search).get('vue')==='romuald';
+ const params=typeof location!=='undefined'?new URLSearchParams(location.search):null;
+ const romuald=params?.get('vue')==='romuald', trial=params?.get('essai')==='romuald';
  let rows=restore(read(KEY),read(PREV),read(OLD)), edit=null, extraId=0, undo=null, openView='saisie', cases=[], caseIndex=0;
  let profiles=new Map(Array.isArray(read(PROFILES))?read(PROFILES).filter(x=>Array.isArray(x)&&x.length===2):[]);
- try{localStorage.setItem(KEY,JSON.stringify(rows))}catch{}
+ try{const next=trial?addTrial(rows,localDate(),new Date().toISOString()):rows;localStorage.setItem(KEY,JSON.stringify(next));rows=next;
+  if(trial&&typeof history!=='undefined'){params.delete('essai');history.replaceState(null,'',location.pathname+'?'+params.toString()+location.hash);}
+ }catch{if(trial)msg('Impossible d’ajouter les exemples dans ce navigateur.');}
  function view(name){openView=name;for(const [id,tab] of [['saisie','saisieTab'],['tour','tourTab'],['recap','recapTab'],['archive','archiveTab']]){$(id).hidden=id!==name;$(tab).setAttribute('aria-pressed',String(id===name))}if(name==='recap'||name==='archive')render()}
  function button(label,fn,klass='edit'){const b=node('button',label,klass);b.type='button';b.onclick=fn;return b}
  function deleteRows(next,message){
@@ -291,5 +309,5 @@ if(typeof document!=='undefined'){
  $('tourTab').onclick=()=>{if(edit&&$('tour').hidden){resetNormal();resetTour()}view('tour');msg('')};
  $('recapTab').onclick=()=>{view('recap');msg('')};$('day').onchange=()=>{render();msg('')};$('archiveTab').onclick=()=>{view('archive');msg('')};$('archiveDay').onchange=render;$('archiveQuery').oninput=render;
  $('day').value=localDate();resetNormal();resetTour();
- if(romuald){$('saisieTab').hidden=true;$('tourTab').hidden=true;view('recap');}else render();
+ if(romuald){$('saisieTab').hidden=true;$('tourTab').hidden=true;view('recap');}else if(trial)view('recap');else render();
 }
