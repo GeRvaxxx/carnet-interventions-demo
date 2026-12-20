@@ -21,7 +21,8 @@ function standard(v){return {kind:'standard',id:v.id,study:clean(v.study,80),dat
 function tour(v){return {kind:'tour',id:v.id,study:clean(v.study,80),date:dateOrToday(v.date),count:Math.max(1,Math.min(9999,Math.floor(Number(v.count)||1))),mode:modeValue(v.mode),billedAt:billDate(v.billedAt),cases:Array.isArray(v.cases)?v.cases.slice(0,9999).map(casePart):[],extras:Array.isArray(v.extras)?v.extras.filter(x=>x&&clean(x.type,80)).map((x,i)=>({...part(x),id:clean(x.id,200)||v.id+'-extra-'+i})):[]}}
 const plural={Reprise:['reprise','reprises'],Constat:['constat','constats'],Expulsion:['expulsion','expulsions']};
 function tourSummary(r){return r.count+' '+(r.count===1?'saisie':'saisies')}
-const extraLine=r=>[r.ref||'Sans référence',r.type,debtorText(r.debtor),r.lock].filter(Boolean).join(' · ');
+const extraRef=r=>r.ref?'Réf. '+r.ref:'Sans référence';
+const extraLine=r=>[r.type,extraRef(r),r.lock,debtorText(r.debtor)].filter(Boolean).join(' - ');
 function sample(v){
  return /^demo-[1-5]$/.test(v.id)&&v.study==='Étude Démo'&&(/^Client [ABC]$/.test(v.client??'')||/^TEST-104[1-5]$/.test(v.ref??''))||
  (v.study==='Étude test'&&v.client==='Client test'&&v.ref==='TEST-2040')||
@@ -216,7 +217,12 @@ if(typeof document!=='undefined'){
       if(arch&&stamp(r))block.append(stamp(r));
       if(r.cases.length){const d=node('details'),ol=node('ol');d.append(node('summary','Dossiers de la tournée'),ol);for(const v of r.cases)ol.append(node('li',[v.ref,debtorText(v.debtor)].filter(Boolean).join(' · ')));block.append(d);}
      }else block.append(node('p',arch?'Saisies dans le récapitulatif.':'Saisies déjà dans Archives.','muted'));
-     for(const x of r.extras){const li=node('li',null,'extra-billing');li.append(node('span',extraLine(x)),tick(r,x));if(arch&&stamp({...x,date:r.date}))li.append(stamp({...x,date:r.date}));ul2.append(li);}
+     for(const x of r.extras){const li=node('li',null,'extra-billing');const summary=node('div',null,'extra-summary'), title=node('span',null,'extra-highlight');
+      title.append(node('span',x.type+' - '),node('strong',extraRef(x)));
+      if(x.lock)title.append(node('span',' - '),node('em',x.lock));
+      summary.append(title);
+      if(debtorText(x.debtor))summary.append(node('small',debtorText(x.debtor),'bill-date'));
+      li.append(summary,tick(r,x));if(arch&&stamp({...x,date:r.date}))li.append(stamp({...x,date:r.date}));ul2.append(li);}
      if(r.extras.length){const sub=node('div',null,'billing-extras');sub.append(node('h5','Opérations en plus'),ul2);block.append(sub);}
      const b=button('Modifier',()=>load(r),'edit edit-action');b.setAttribute('aria-label','Modifier la tournée de '+g.study);
      const actions=node('div',null,'tour-actions'), del=button('Supprimer',()=>deleteOne(r),'danger');
