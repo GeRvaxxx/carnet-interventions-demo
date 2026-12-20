@@ -39,3 +39,14 @@ button.edit-action:focus-visible{outline:2px solid currentColor;outline-offset:3
  .shared-team .row .operation-title{overflow-wrap:normal;word-break:normal}
  .shared-team .row-actions{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;flex-wrap:wrap;width:100%}
 }
+
+/* Actions du carnet partagé : visibles en bas de chaque onglet, sans recouvrir les lignes. */
+.shared-team .team-footer{text-align:left;margin-top:1.6rem;padding:1rem 1.15rem;}
+.shared-team .team-footer #teamSyncStatus{margin:0 0 .65rem;font-weight:650;color:#354b55}
+.shared-team .team-footer-actions{display:flex;flex-wrap:wrap;gap:.55rem}
+.shared-team .team-footer-actions button{min-height:44px;padding:.55rem .85rem;font-weight:700;border-width:1px;color:#234662;background:#e6f0fc;border-color:#a6bfd8}
+.shared-team .team-footer-actions .team-reload:hover{background:#d7e8fb}
+.shared-team .team-footer-actions .team-sign-out{color:#762f40;background:#f8e4e9;border-color:#cf9da9}
+.shared-team .team-footer-actions .team-sign-out:hover{background:#f4d5df}
+.shared-team .team-footer-actions button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.shared-team .team-footer .team-pilot{margin:.75rem 0 0;color:#52636f;font-size:.82rem}
