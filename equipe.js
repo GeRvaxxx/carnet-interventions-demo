@@ -119,8 +119,18 @@ function dailyReport(rows,date){
 }
 if(typeof module!=='undefined')module.exports={standard,tour,restore,sample,tourSummary,extraLine,grouped,isTestRef,withoutTests,dailyReport,billingRows,readStudySetup,addTrial};
 const PROJECT='https://bndafixjjqcimumhdmyj.supabase.co', PUBLIC_KEY="sb_publishable_RTKDpkz0DqOYohT19l61Fw_hpFGUpSd";
-function teamClient(http){
- let session=null, refreshWork, rows=new Map();
+const TEAM_SESSION='carnet-interventions-equipe-session-v2';
+const TEAM_SESSION_MS=7*24*60*60*1000;
+function teamClient(http,storage=null,locks=null){
+ let session=null, refreshWork, rows=new Map(), remembered=null;
+ function saved(){try{const x=JSON.parse(storage?.getItem(TEAM_SESSION));return x&&typeof x.id==='string'&&typeof x.refresh==='string'&&Number.isFinite(x.expires)?x:null;}catch{return null;}}
+ function writeSaved(x){try{if(!storage)return false;if(x)storage.setItem(TEAM_SESSION,JSON.stringify(x));else storage.removeItem(TEAM_SESSION);return true;}catch{return false;}}
+ function locked(fn){return locks?.request?locks.request(TEAM_SESSION,fn):fn();}
+ function forget(){if(remembered&&saved()?.id===remembered.id)writeSaved(null);remembered=null;}
+ async function checkRole(){
+  const roles=await request('/rest/v1/carnet_access?select=can_edit',{},session.token);
+  if(!Array.isArray(roles)||roles.length!==1||!roles[0].can_edit)throw new TeamError('Ce compte n’a pas accès au carnet partagé.',403);
+ }
  const table='/rest/v1/carnet_shared_rows';
  const fields='id,day,kind,content,revision,updated_at,deleted_at';
  class TeamError extends Error{constructor(message,status){super(message);this.status=status;}}
@@ -132,18 +142,49 @@ function teamClient(http){
   return data;
  }
  function keep(data){if(!data?.access_token||!data?.refresh_token)throw new TeamError('Connexion indisponible.',401);session={token:data.access_token,refresh:data.refresh_token,until:Date.now()+1000*(Number(data.expires_in)||3600)};}
+ async function refreshFrom(value){
+  try{keep(await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:value})}));}
+  catch(e){if([400,401,403].includes(e.status))throw new TeamError('Session expirée. Reconnecte-toi.',401);throw e;}
+ }
+ async function refreshRemembered(){
+  const latest=saved();
+  if(!latest||latest.id!==remembered?.id||latest.expires<=Date.now())throw new TeamError('Session expirée. Reconnecte-toi.',401);
+  await refreshFrom(latest.refresh);
+  if(saved()?.id!==latest.id)throw new TeamError('Session fermée sur cet appareil.',401);
+  remembered={...latest,refresh:session.refresh};
+  if(!writeSaved(remembered)){forget();}
+ }
  async function token(){
   if(!session)throw new TeamError('Connecte-toi au carnet.',401);
+  if(remembered&&(saved()?.id!==remembered.id||remembered.expires<=Date.now()))throw new TeamError('Session expirée. Reconnecte-toi.',401);
   if(session.until>Date.now()+60000)return session.token;
-  if(!refreshWork)refreshWork=(async()=>{keep(await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:session.refresh})}));})().finally(()=>{refreshWork=null;});
+  if(!refreshWork)refreshWork=locked(async()=>{if(remembered)await refreshRemembered();else await refreshFrom(session.refresh);}).finally(()=>{refreshWork=null;});
   await refreshWork;return session.token;
  }
- async function start(email,password){
-  keep(await request('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})}));
-  try{const roles=await request('/rest/v1/carnet_access?select=can_edit',{},session.token);if(!Array.isArray(roles)||roles.length!==1||!roles[0].can_edit)throw new TeamError('Ce compte n’a pas encore accès au carnet partagé.',403);}
-  catch(e){await stop();throw e;}
+ async function start(email,password,remember=false){
+  return locked(async()=>{
+   keep(await request('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})}));
+   try{await checkRole();}catch(e){await stop();throw e;}
+   writeSaved(null);
+   if(remember){
+    const value={id:crypto.randomUUID(),refresh:session.refresh,expires:Date.now()+TEAM_SESSION_MS};
+    if(writeSaved(value))remembered=value;
+   }
+  });
  }
- async function stop(){const old=session;session=null;rows.clear();if(old){try{await request('/auth/v1/logout?scope=local',{method:'POST',signal:AbortSignal.timeout(6000)},old.token);}catch{}}}
+ async function resume(){
+  return locked(async()=>{
+   const value=saved();if(!value)return false;
+   remembered=value;
+   if(value.expires<=Date.now()){forget();return false;}
+   try{await refreshRemembered();await checkRole();return true;}
+   catch(e){if([401,403].includes(e.status)){await stop();return false;}session=null;remembered=null;throw e;}
+  });
+ }
+ async function stop(){
+  const old=session;forget();session=null;rows.clear();
+  if(old){try{await request('/auth/v1/logout?scope=local',{method:'POST',signal:AbortSignal.timeout(6000)},old.token);}catch{}}
+ }
  async function all(){
   const auth=await token(), next=new Map();
   for(let page=0;page<20;page++){
@@ -167,7 +208,7 @@ function teamClient(http){
   if(!Array.isArray(result)||result.length!==1)throw new TeamError('Cette ligne a changé sur l’autre appareil. Actualise avant de réessayer.',409);
   rows.set(result[0].id,result[0]);return current();
  }
- return {start,stop,all,current,signature,change,revision:id=>rows.get(id)?.revision??null,ready:()=>Boolean(session)};
+ return {start,resume,stop,all,current,signature,change,revision:id=>rows.get(id)?.revision??null,ready:()=>Boolean(session),remembered:()=>Boolean(remembered)};
 }
 if(typeof module!=='undefined')module.exports.teamClient=teamClient;
 if(typeof document!=='undefined'){
@@ -177,7 +218,8 @@ if(typeof document!=='undefined'){
  const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
  const params=typeof location!=='undefined'?new URLSearchParams(location.search):null;
  const romuald=params?.get('vue')==='romuald';
- const cloud=teamClient(fetch.bind(globalThis));
+ const deviceStorage=(()=>{try{return window.localStorage;}catch{return null;}})();
+ const cloud=teamClient(fetch.bind(globalThis),deviceStorage,navigator.locks);
  let rows=[], edit=null, editVersion=null, extraId=0, undo=null, openView='saisie', cases=[], caseIndex=0, busy=false, loading=false;
  let profiles=new Map(Array.isArray(read(PROFILES))?read(PROFILES).filter(x=>Array.isArray(x)&&x.length===2):[]);
  function view(name){openView=name;for(const [id,tab] of [['saisie','saisieTab'],['tour','tourTab'],['recap','recapTab'],['archive','archiveTab']]){$(id).hidden=id!==name;$(tab).setAttribute('aria-pressed',String(id===name))}if(name==='recap'||name==='archive')render()}
@@ -362,7 +404,7 @@ if(typeof document!=='undefined'){
  };
  $('saisieTab').onclick=()=>{if(edit&&$('saisie').hidden){resetNormal();resetTour()}view('saisie');msg('')};
  $('tourTab').onclick=()=>{if(edit&&$('tour').hidden){resetNormal();resetTour()}view('tour');msg('')};
- $('recapTab').onclick=()=>{view('recap');msg('')};$('day').onchange=()=>{render();msg('')};$('archiveTab').onclick=()=>{view('archive');msg('')};$('archiveDay').onchange=render;$('archiveQuery').oninput=render;
+ $('recapTab').onclick=()=>{view('recap');msg('');void pull(true)};$('day').onchange=()=>{render();msg('')};$('archiveTab').onclick=()=>{view('archive');msg('');void pull(true)};$('archiveDay').onchange=render;$('archiveQuery').oninput=render;
  async function pull(force=false){
   if(!cloud.ready()||busy||loading||(!force&&!['recap','archive'].includes(openView))||document.hidden)return;
   loading=true;
@@ -378,16 +420,31 @@ if(typeof document!=='undefined'){
   $('teamApp').hidden=true;$('teamLogin').hidden=false;rows=[];edit=null;undo=null;
   $('preview').replaceChildren();$('archivePreview').replaceChildren();$('copyText').value='';resetNormal();resetTour();msg('');await cloud.stop();
  }
+ async function openTeam(){
+  rows=await cloud.all();
+  $('teamLogin').hidden=true;$('teamApp').hidden=false;$('teamAuthStatus').textContent='';
+  $('day').value=localDate();resetNormal();resetTour();
+  if(romuald){$('saisieTab').hidden=true;$('tourTab').hidden=true;view('recap');}else view('saisie');
+  $('teamSyncStatus').textContent='Synchronisé avec le carnet partagé.';
+ }
  $('teamAuthForm').onsubmit=async e=>{
-  e.preventDefault();$('teamSubmit').disabled=true;$('teamAuthStatus').textContent='Connexion…';
+  e.preventDefault();$('teamSubmit').disabled=true;$('teamAuthStatus').textContent='Connexion et synchronisation…';
   let password=$('teamPassword').value;$('teamPassword').value='';
   try{
-   await cloud.start($('teamEmail').value.trim(),password);rows=await cloud.all();$('teamLogin').hidden=true;$('teamApp').hidden=false;$('teamAuthStatus').textContent='';
-   $('day').value=localDate();resetNormal();resetTour();if(romuald){$('saisieTab').hidden=true;$('tourTab').hidden=true;view('recap');}else view('saisie');
-   $('teamSyncStatus').textContent='Synchronisé avec le carnet partagé.';
+   const remember=Boolean($('teamRemember')?.checked);
+   await cloud.start($('teamEmail').value.trim(),password,remember);await openTeam();
+   if(remember&&!cloud.remembered())$('teamSyncStatus').textContent='Synchronisé. Ce navigateur ne mémorise pas la connexion.';
   }catch(e){await cloud.stop();$('teamAuthStatus').textContent=e.message||'Connexion impossible.';}finally{password='';$('teamSubmit').disabled=false;}
  };
+ async function restoreTeam(){
+  $('teamSubmit').disabled=true;$('teamAuthStatus').textContent='Vérification de la connexion…';
+  try{if(await cloud.resume()){await openTeam();}else $('teamAuthStatus').textContent='';}
+  catch(e){if([401,403].includes(e.status))await cloud.stop();$('teamAuthStatus').textContent='Reconnexion indisponible. Recharge la page ou reconnecte-toi.';}
+  finally{$('teamSubmit').disabled=false;}
+ }
+ void restoreTeam();
  $('teamReload').onclick=()=>pull(true);$('teamSignOut').onclick=()=>{if(!busy&&!loading)signOut();};
  window.setInterval(()=>pull(),15000);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull();});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void pull(true);});
+ window.addEventListener('storage',e=>{if((e.key===TEAM_SESSION||e.key===null)&&cloud.remembered()&&!e.newValue)void signOut();});
 }
