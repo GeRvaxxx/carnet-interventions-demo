@@ -46,6 +46,23 @@ function grouped(rows,date){
  const m=new Map();for(const r of rows){if(r.date!==date)continue;const key=r.study.toLocaleLowerCase('fr');if(!m.has(key))m.set(key,{study:r.study||'Étude non renseignée',rows:[]});m.get(key).rows.push(r)}
  return Array.from(m.values()).sort((a,b)=>a.study.localeCompare(b.study,'fr'));
 }
+const STUDY_TINTS=[
+ ['#e5effb','#6f98c1'],['#e3f3e9','#6e9a80'],['#fbe8e2','#be8478'],['#eee8fa','#9780b4'],
+ ['#fff0d6','#b29756'],['#e0f3f2','#619d9b'],['#f8e6f0','#b77e9c'],['#edf2dc','#869957'],
+ ['#e4e9fa','#7e8eb9'],['#fbe9d8','#bc8a5e'],['#e6f0e2','#809b74'],['#f1e7ed','#a08396']
+];
+const studyKey=name=>name.normalize('NFC').toLocaleLowerCase('fr');
+function studyTints(rows){
+ const assigned=new Map(), occupied=new Set();
+ for(const {study} of rows){
+  const key=studyKey(study);if(!key||assigned.has(key))continue;
+  let hash=0;for(const ch of key)hash=(Math.imul(hash,31)+ch.codePointAt(0))>>>0;
+  let i=hash%STUDY_TINTS.length;
+  if(occupied.size<STUDY_TINTS.length)while(occupied.has(i))i=(i+1)%STUDY_TINTS.length;
+  occupied.add(i);assigned.set(key,STUDY_TINTS[i]);
+ }
+ return assigned;
+}
 function dailyReport(rows,date){
  const groups=grouped(rows,date);
  if(!groups.length)return '';
@@ -99,13 +116,14 @@ if(typeof document!=='undefined'){
   const n=withoutTests(rows).count;$('cleanup').hidden=!n;
   $('cleanupHint').textContent=n+(n===1?' référence repérée':' références repérées')+' sur cet appareil, toutes dates confondues.';
   $('undoDelete').hidden=!undo;
-  const day=$('day').value, groups=grouped(rows,day), list=$('preview');list.replaceChildren();
+  const day=$('day').value, groups=grouped(rows,day), list=$('preview'), tints=studyTints(rows);list.replaceChildren();
+  function tint(section,group){const pair=tints.get(studyKey(group.rows[0].study));if(pair){section.style.setProperty('--study-tint',pair[0]);section.style.setProperty('--study-outline',pair[1]);}}
   $('copyReport').disabled=!groups.length;$('copyFallback').hidden=true;$('copyText').value='';
   if(!groups.length){list.append(node('p',day?'Aucune opération enregistrée à cette date.':'Choisis une date pour afficher les opérations.','card empty'));return}
   for(const g of groups){
    const regular=g.rows.filter(r=>r.kind==='standard');if(!regular.length)continue;
    const section=node('section',null,'card study'), head=node('header',null,'study-head'), ul=node('ul',null,'rows');
-   head.append(node('h3',g.study),node('span',regular.length+(regular.length===1?' opération':' opérations')));section.append(head,ul);
+   tint(section,g);head.append(node('h3',g.study),node('span',regular.length+(regular.length===1?' opération':' opérations')));section.append(head,ul);
    for(const r of regular){
     const row=node('li',null,'row'), info=node('div');
     if(r.ref)info.append(node('span','Référence','ref-label'));
@@ -124,7 +142,7 @@ if(typeof document!=='undefined'){
    recap.append(node('h2','Tournées de saisies','romuald-title'));
    for(const g of touring){
     const section=node('section',null,'card study'),head=node('header',null,'study-head');
-    head.append(node('h3',g.study));section.append(head);
+    tint(section,g);head.append(node('h3',g.study));section.append(head);
     for(const r of g.rows.filter(x=>x.kind==='tour')){
      const block=node('div',null,'tour-block'), ul2=node('ul',null,'tour-items');
      block.append(node('h4','Tournée de saisies','tour-title'),node('p',tourSummary(r),'tour-summary'));
