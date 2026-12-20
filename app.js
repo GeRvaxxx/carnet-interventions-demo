@@ -193,7 +193,7 @@ if(typeof document!=='undefined'){
     if(r.ref)info.append(node('span','Référence','ref-label'));
     info.append(node('strong',r.ref||'Sans référence','reference'));
     const details=[r.type,debtorText(r.debtor),r.lock].filter(Boolean).join(' / ');if(details)info.append(node('p',details,'op-info'));if(arch&&stamp(r))info.append(stamp(r));
-    const b=button('Modifier',()=>load(r));b.setAttribute('aria-label','Modifier '+(r.ref?'la référence '+r.ref:'l’opération sans référence'));
+    const b=button('Modifier',()=>load(r),'edit edit-action');b.setAttribute('aria-label','Modifier '+(r.ref?'la référence '+r.ref:'l’opération sans référence'));
     const actions=node('div',null,'row-actions'), del=button('Supprimer',()=>deleteOne(r),'danger');
     del.setAttribute('aria-label','Supprimer '+(r.ref?'la référence '+r.ref:'l’opération sans référence'));
     actions.append(tick(r));if(!arch)actions.append(...(romuald?[b]:[b,del]));row.append(info,actions);ul.append(row);
@@ -218,7 +218,7 @@ if(typeof document!=='undefined'){
      }else block.append(node('p',arch?'Saisies dans le récapitulatif.':'Saisies déjà dans Archives.','muted'));
      for(const x of r.extras){const li=node('li',null,'extra-billing');li.append(node('span',extraLine(x)),tick(r,x));if(arch&&stamp({...x,date:r.date}))li.append(stamp({...x,date:r.date}));ul2.append(li);}
      if(r.extras.length){const sub=node('div',null,'billing-extras');sub.append(node('h5','Opérations en plus'),ul2);block.append(sub);}
-     const b=button('Modifier',()=>load(r));b.setAttribute('aria-label','Modifier la tournée de '+g.study);
+     const b=button('Modifier',()=>load(r),'edit edit-action');b.setAttribute('aria-label','Modifier la tournée de '+g.study);
      const actions=node('div',null,'tour-actions'), del=button('Supprimer',()=>deleteOne(r),'danger');
      del.setAttribute('aria-label','Supprimer la tournée de '+g.study);if(!arch){actions.append(...(romuald?[b]:[b,del]));block.append(actions);}section.append(block);
     }

@@ -10,3 +10,6 @@ button.danger:hover:not(:disabled){background:#f4cdd4;border-color:#bf8897;}
 button.copy-report{background:#e8eef3;color:#294658;border-color:#b9c9d5;}
 button.copy-report:hover:not(:disabled){background:#dbe6ef;}
 button:is(.primary,.add-extra,.confirm-action,.danger):focus-visible{outline:2px solid currentColor;outline-offset:3px;}
+button.edit-action{background:#ffead3;color:#713d16;border-color:#d4ad83;}
+button.edit-action:hover:not(:disabled){background:#ffddbb;border-color:#bf946b;}
+button.edit-action:focus-visible{outline:2px solid currentColor;outline-offset:3px;}
