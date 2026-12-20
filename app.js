@@ -107,6 +107,7 @@ if(typeof document!=='undefined'){
  const node=(tag,text,klass)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(klass)e.className=klass;return e};
  const msg=t=>{$('status').textContent=t};
  const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+ const romuald=typeof location!=='undefined'&&new URLSearchParams(location.search).get('vue')==='romuald';
  let rows=restore(read(KEY),read(PREV),read(OLD)), edit=null, extraId=0, undo=null, openView='saisie', cases=[], caseIndex=0;
  let profiles=new Map(Array.isArray(read(PROFILES))?read(PROFILES).filter(x=>Array.isArray(x)&&x.length===2):[]);
  try{localStorage.setItem(KEY,JSON.stringify(rows))}catch{}
@@ -156,9 +157,9 @@ if(typeof document!=='undefined'){
   return node('small','Intervention : '+f.format(new Date(r.date+'T12:00:00Z'))+' · Facturé : '+f.format(new Date(r.billedAt)),'bill-date');
  }
  function render(){
-  const n=withoutTests(rows).count;$('cleanup').hidden=!n;
+  const n=withoutTests(rows).count;$('cleanup').hidden=romuald||!n;
   $('cleanupHint').textContent=n+(n===1?' référence repérée':' références repérées')+' sur cet appareil, toutes dates confondues.';
-  $('undoDelete').hidden=!undo;
+  $('undoDelete').hidden=romuald||!undo;
   const arch=openView==='archive', day=$(arch?'archiveDay':'day').value, query=arch?normalized($('archiveQuery').value):'',
    groups=(!arch&&!day?[]:grouped(billingRows(rows,arch),day)).filter(g=>!query||normalized(g.study).includes(query)),
    list=$(arch?'archivePreview':'preview'), tints=studyTints(rows);list.replaceChildren();
@@ -177,7 +178,7 @@ if(typeof document!=='undefined'){
     const b=button('Modifier',()=>load(r));b.setAttribute('aria-label','Modifier '+(r.ref?'la référence '+r.ref:'l’opération sans référence'));
     const actions=node('div',null,'row-actions'), del=button('Supprimer',()=>deleteOne(r),'danger');
     del.setAttribute('aria-label','Supprimer '+(r.ref?'la référence '+r.ref:'l’opération sans référence'));
-    actions.append(tick(r));if(!arch)actions.append(b,del);row.append(info,actions);ul.append(row);
+    actions.append(tick(r));if(!arch)actions.append(...(romuald?[b]:[b,del]));row.append(info,actions);ul.append(row);
    }
    list.append(section);
   }
@@ -201,7 +202,7 @@ if(typeof document!=='undefined'){
      if(r.extras.length){const sub=node('div',null,'billing-extras');sub.append(node('h5','Opérations en plus'),ul2);block.append(sub);}
      const b=button('Modifier',()=>load(r));b.setAttribute('aria-label','Modifier la tournée de '+g.study);
      const actions=node('div',null,'tour-actions'), del=button('Supprimer',()=>deleteOne(r),'danger');
-     del.setAttribute('aria-label','Supprimer la tournée de '+g.study);if(!arch){actions.append(b,del);block.append(actions);}section.append(block);
+     del.setAttribute('aria-label','Supprimer la tournée de '+g.study);if(!arch){actions.append(...(romuald?[b]:[b,del]));block.append(actions);}section.append(block);
     }
     recap.append(section);
    }
@@ -289,5 +290,6 @@ if(typeof document!=='undefined'){
  $('saisieTab').onclick=()=>{if(edit&&$('saisie').hidden){resetNormal();resetTour()}view('saisie');msg('')};
  $('tourTab').onclick=()=>{if(edit&&$('tour').hidden){resetNormal();resetTour()}view('tour');msg('')};
  $('recapTab').onclick=()=>{view('recap');msg('')};$('day').onchange=()=>{render();msg('')};$('archiveTab').onclick=()=>{view('archive');msg('')};$('archiveDay').onchange=render;$('archiveQuery').oninput=render;
- $('day').value=localDate();resetNormal();resetTour();render();
+ $('day').value=localDate();resetNormal();resetTour();
+ if(romuald){$('saisieTab').hidden=true;$('tourTab').hidden=true;view('recap');}else render();
 }
