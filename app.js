@@ -276,7 +276,7 @@ if(typeof document!=='undefined'){
   t.onchange=sync;sync();fs.append(customWrap);
   const debtor=labelField(dWrap,'SSDH / Nom du débiteur',key+'-debtor',node('input'));debtor.dataset.field='debtor';debtor.maxLength=100;debtor.value=value.debtor||'';fs.append(dWrap);
   const l=labelField(fs,'Serrure',key+'-lock',node('input'));l.dataset.field='lock';l.maxLength=140;l.value=value.lock||'';l.placeholder='Facultatif';
-  fs.append(button('Retirer cette opération',()=>{fs.remove();$('addExtra').focus()}));
+  fs.append(button('Retirer cette opération',()=>{fs.remove();$('addExtra').focus()},'danger'));
   $('extraFields').append(fs);paintCases();if(focus)r.focus();
  }
  function load(r){msg('');
