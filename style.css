@@ -16,3 +16,10 @@ button.edit-action:focus-visible{outline:2px solid currentColor;outline-offset:3
 .billing-check{padding:.32rem .55rem;border:1px solid #95b9a2;border-radius:9px;background:#dcefe1;color:#204e35;font-weight:650;}
 .billing-check:hover{background:#c9e6d0;border-color:#77a387;}
 .billing-check:focus-within{outline:2px solid #204e35;outline-offset:3px;}
+/* Actions compactes dans le récap et les archives, sans toucher aux formulaires. */
+:is(.row-actions,.tour-actions) button,
+.billing-check{min-height:30px;font-size:.78rem;line-height:1.15;padding:.24rem .46rem;border-radius:6px;}
+.row-actions,.tour-actions{gap:4px;}
+.billing-check{gap:.3rem;margin:.08rem 0;}
+.billing-check input{width:15px;height:15px;}
+@media (pointer:coarse){:is(.row-actions,.tour-actions) button,.billing-check{min-height:36px;} .row-actions,.tour-actions{gap:6px;}}
