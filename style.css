@@ -29,3 +29,13 @@ button.edit-action:focus-visible{outline:2px solid currentColor;outline-offset:3
 .extra-highlight strong{font-weight:750;}
 
 .operation-title{display:block;font-weight:760;}
+
+/* Carnet partagé : le libellé et la référence gardent toute la largeur sur téléphone. */
+.shared-team .remember-device{display:flex;align-items:center;gap:.55rem;margin-top:.85rem}
+.shared-team .remember-device input{width:18px;height:18px;margin:0;accent-color:#386855}
+@media (max-width:640px){
+ .shared-team .row,.shared-team .extra-billing{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:.55rem}
+ .shared-team .row>div:first-child,.shared-team .extra-summary{width:100%;min-width:0}
+ .shared-team .row .operation-title{overflow-wrap:normal;word-break:normal}
+ .shared-team .row-actions{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;flex-wrap:wrap;width:100%}
+}
