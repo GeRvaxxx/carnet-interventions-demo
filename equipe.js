@@ -120,7 +120,7 @@ function dailyReport(rows,date){
 if(typeof module!=='undefined')module.exports={standard,tour,restore,sample,tourSummary,extraLine,grouped,isTestRef,withoutTests,dailyReport,billingRows,readStudySetup,addTrial};
 const PROJECT='https://bndafixjjqcimumhdmyj.supabase.co', PUBLIC_KEY="sb_publishable_RTKDpkz0DqOYohT19l61Fw_hpFGUpSd";
 const TEAM_SESSION='carnet-interventions-equipe-session-v2';
-const TEAM_SESSION_MS=7*24*60*60*1000;
+const TEAM_SESSION_MS=30*24*60*60*1000;
 function teamClient(http,storage=null,locks=null){
  let session=null, refreshWork, rows=new Map(), remembered=null;
  function saved(){try{const x=JSON.parse(storage?.getItem(TEAM_SESSION));return x&&typeof x.id==='string'&&typeof x.refresh==='string'&&Number.isFinite(x.expires)?x:null;}catch{return null;}}
@@ -151,7 +151,7 @@ function teamClient(http,storage=null,locks=null){
   if(!latest||latest.id!==remembered?.id||latest.expires<=Date.now())throw new TeamError('Session expirée. Reconnecte-toi.',401);
   await refreshFrom(latest.refresh);
   if(saved()?.id!==latest.id)throw new TeamError('Session fermée sur cet appareil.',401);
-  remembered={...latest,refresh:session.refresh};
+  remembered={...latest,refresh:session.refresh,expires:Date.now()+TEAM_SESSION_MS};
   if(!writeSaved(remembered)){forget();}
  }
  async function token(){
