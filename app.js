@@ -177,7 +177,7 @@ if(typeof document!=='undefined'){
  function render(){
   const n=withoutTests(rows).count;$('cleanup').hidden=romuald||!n;
   $('cleanupHint').textContent=n+(n===1?' référence repérée':' références repérées')+' sur cet appareil, toutes dates confondues.';
-  $('undoDelete').hidden=romuald||!undo;
+  $('undoDelete').hidden=!undo;
   const arch=openView==='archive', day=$(arch?'archiveDay':'day').value, query=arch?normalized($('archiveQuery').value):'',
    groups=(!arch&&!day?[]:grouped(billingRows(rows,arch),day)).filter(g=>!query||normalized(g.study).includes(query)),
    list=$(arch?'archivePreview':'preview'), tints=studyTints(rows);list.replaceChildren();
@@ -196,7 +196,7 @@ if(typeof document!=='undefined'){
     const b=button('Modifier',()=>load(r),'edit edit-action');b.setAttribute('aria-label','Modifier '+(r.ref?'la référence '+r.ref:'l’opération sans référence'));
     const actions=node('div',null,'row-actions'), del=button('Supprimer',()=>deleteOne(r),'danger');
     del.setAttribute('aria-label','Supprimer '+(r.ref?'la référence '+r.ref:'l’opération sans référence'));
-    actions.append(tick(r));if(!arch)actions.append(...(romuald?[b]:[b,del]));row.append(info,actions);ul.append(row);
+    actions.append(tick(r));if(!arch)actions.append(b,del);row.append(info,actions);ul.append(row);
    }
    list.append(section);
   }
@@ -220,7 +220,7 @@ if(typeof document!=='undefined'){
      if(r.extras.length){const sub=node('div',null,'billing-extras');sub.append(node('h5','Opérations en plus'),ul2);block.append(sub);}
      const b=button('Modifier',()=>load(r),'edit edit-action');b.setAttribute('aria-label','Modifier la tournée de '+g.study);
      const actions=node('div',null,'tour-actions'), del=button('Supprimer',()=>deleteOne(r),'danger');
-     del.setAttribute('aria-label','Supprimer la tournée de '+g.study);if(!arch){actions.append(...(romuald?[b]:[b,del]));block.append(actions);}section.append(block);
+     del.setAttribute('aria-label','Supprimer la tournée de '+g.study);if(!arch){actions.append(b,del);block.append(actions);}section.append(block);
     }
     recap.append(section);
    }
