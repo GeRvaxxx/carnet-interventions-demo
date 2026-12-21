@@ -19,8 +19,21 @@ const debtorText=v=>{const name=clean(v,100).replace(/^(?:ssdh\s*\/\s*)+/i,"").t
 const casePart=v=>({ref:clean(v?.ref,60),debtor:clean(v?.debtor,100)});
 function standard(v){return {kind:'standard',id:v.id,study:clean(v.study,80),date:dateOrToday(v.date),mode:modeValue(v.mode),...part(v)}}
 function tour(v){return {kind:'tour',id:v.id,study:clean(v.study,80),date:dateOrToday(v.date),count:Math.max(1,Math.min(9999,Math.floor(Number(v.count)||1))),mode:modeValue(v.mode),billedAt:billDate(v.billedAt),cases:Array.isArray(v.cases)?v.cases.slice(0,9999).map(casePart):[],extras:Array.isArray(v.extras)?v.extras.filter(x=>x&&clean(x.type,80)).map((x,i)=>({...part(x),id:clean(x.id,200)||v.id+'-extra-'+i})):[]}}
-const plural={Reprise:['reprise','reprises'],Constat:['constat','constats'],Expulsion:['expulsion','expulsions']};
-function tourSummary(r){return r.count+' '+(r.count===1?'saisie':'saisies')}
+const plural={PVD:['PVD','PVD'],Saisie:['saisie','saisies'],Reprise:['reprise','reprises'],Constat:['constat','constats'],Expulsion:['expulsion','expulsions'],Visite:['visite','visites']};
+function tourSummary(r){
+ const parts=r.showBase===false?[]:[r.count+' '+(r.count===1?'saisie':'saisies')];
+ const counts=new Map();
+ for(const {type} of r.extras||[]){
+  const key=normalized(type), entry=counts.get(key);
+  if(entry)entry.count++;
+  else counts.set(key,{type,count:1});
+ }
+ for(const [key,{type,count}] of counts){
+  const labels=plural[TYPES.find(t=>normalized(t)===key)];
+  parts.push(labels?count+' '+labels[count===1?0:1]:count+' × '+type);
+ }
+ return parts.join(' + ');
+}
 const extraRef=r=>r.ref?'Réf. '+r.ref:'Sans référence';
 const extraLine=r=>[r.type,extraRef(r),r.lock,debtorText(r.debtor)].filter(Boolean).join(' - ');
 function sample(v){
@@ -109,7 +122,7 @@ function dailyReport(rows,date){
    lines.push('• '+[r.ref?'Réf. '+r.ref:'Sans référence',r.type,debtorText(r.debtor),r.lock].filter(Boolean).join(' — '));
   }
   for(const r of g.rows.filter(x=>x.kind==='tour')){
-   lines.push('Tournée de saisies'+(r.showBase?' : '+tourSummary(r):' (opérations en plus)'));
+   lines.push((r.showBase?'Tournée de saisies':'Tournée de saisies (opérations en plus)')+' : '+tourSummary(r));
    if(r.showBase)for(const d of r.cases)lines.push('  • '+[d.ref,debtorText(d.debtor)].filter(Boolean).join(' · '));
    for(const x of r.extras) lines.push('  • '+extraLine(x));
   }
@@ -307,6 +320,7 @@ if(typeof document!=='undefined'){
       if(arch&&stamp(r))block.append(stamp(r));
       if(r.cases.length){const d=node('details'),ol=node('ol');d.append(node('summary','Dossiers de la tournée'),ol);for(const v of r.cases)ol.append(node('li',[v.ref,debtorText(v.debtor)].filter(Boolean).join(' · ')));block.append(d);}
      }else block.append(node('p',arch?'Saisies dans le récapitulatif.':'Saisies déjà dans Archives.','muted'));
+     if(!r.showBase&&r.extras.length)block.append(node('p',tourSummary(r),'tour-summary'));
      for(const x of r.extras){const li=node('li',null,'extra-billing');const summary=node('div',null,'extra-summary'), title=node('span',null,'extra-highlight');
       title.append(node('span',x.type+' - '),node('strong',extraRef(x)));
       if(x.lock)title.append(node('span',' - '),node('em',x.lock));
